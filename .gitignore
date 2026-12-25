@@ -1,5 +1,6 @@
 /vendor/
+/composer.lock
+/.phpunit.cache/
+/demo/out/
 .env
-.phpunit.cache
-/storage/*.key
 *.log
