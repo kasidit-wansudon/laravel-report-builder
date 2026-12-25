@@ -94,6 +94,17 @@ class ReportTest extends TestCase
         $this->assertEquals($page['totals'], json_decode(json_encode($total->values), true));
     }
 
+    public function test_an_average_is_rounded_and_not_cut_off(): void
+    {
+        foreach (['1.00', '2.00', '2.00'] as $i => $amount) {
+            $this->order("SO-{$i}", $amount);
+        }
+
+        $page = ReportBuilder::model(SalesOrder::class)->groupBy('status')->aggregate(AvgAggregate::make('total_amount'))->paginate();
+
+        $this->assertSame(['1.6667', '1.6667'], [(string) $page->rows[0]['avg_total_amount'], (string) $page->totals['avg_total_amount']]);
+    }
+
     public function test_an_average_of_integers_is_not_cut_off(): void
     {
         foreach ([1, 2] as $items) {
