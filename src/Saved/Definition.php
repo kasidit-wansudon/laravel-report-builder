@@ -45,7 +45,7 @@ final class Definition
             'filters.*' => ['array:type,column,columns,options,label'],
             'filters.*.type' => ['required', Rule::in(self::FILTERS)],
             'filters.*.column' => ['required_without:filters.*.columns', 'string'],
-            'filters.*.columns' => ['array', 'list', 'max:5'],
+            'filters.*.columns' => ['array', 'list', 'min:1', 'max:5'],
             'filters.*.columns.*' => ['string'],
             'filters.*.options' => ['required_if:filters.*.type,select,multi_select', 'array', 'list', 'max:200'],
             'filters.*.options.*' => ['string', 'max:200'],

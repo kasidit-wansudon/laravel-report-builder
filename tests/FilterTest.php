@@ -13,6 +13,7 @@ use OakStack\LaravelReportBuilder\Filters\SelectFilter;
 use OakStack\LaravelReportBuilder\ReportBuilder;
 use OakStack\LaravelReportBuilder\Tests\Shop\SalesOrder;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\TestWith;
 
 class FilterTest extends TestCase
 {
@@ -79,6 +80,13 @@ class FilterTest extends TestCase
         $this->assertSame([], $this->found($filter, 'a\\'));
     }
 
+    public function test_search_finds_what_was_copied_from_the_screen(): void
+    {
+        $this->order('Łódź 1', '1');
+
+        $this->assertSame(['Łódź 1'], $this->found(SearchFilter::make('so_number'), 'Łódź'));   // SQLite lowers a to z only
+    }
+
     public function test_select_and_multi_select(): void
     {
         $this->order('SO-1', '1', 'pending');
@@ -141,6 +149,7 @@ class FilterTest extends TestCase
         return [
             'no such day' => [$date, ['from' => '2026-02-31'], 'Created: "2026-02-31" is not a date'],
             'other notation' => [$date, ['from' => '31/01/2026'], 'is not a date'],
+            'before the calendar of the database' => [$date, ['from' => '0001-01-01'], 'is not a date'],
             'relative date' => [$date, ['from' => 'yesterday'], 'is not a date'],
             'backwards' => [$date, ['from' => '2026-02-02', 'to' => '2026-02-01'], '"from" is after "to"'],
             'a single day' => [$date, '2026-01-01', 'expected "from" and "to"'],
@@ -157,11 +166,13 @@ class FilterTest extends TestCase
         ];
     }
 
-    public function test_an_answer_without_a_question(): void
+    #[TestWith([['stauts' => 'shipped']])]
+    #[TestWith([['shipped']])] // ?filter[]=shipped
+    public function test_an_answer_without_a_question(array $input): void
     {
         $this->expectException(InvalidInput::class);
 
-        ReportBuilder::model(SalesOrder::class)->columns(['id'])->input(['stauts' => 'shipped']);
+        ReportBuilder::model(SalesOrder::class)->columns(['id'])->input($input);
     }
 
     public function test_a_form_can_be_drawn_from_the_description(): void

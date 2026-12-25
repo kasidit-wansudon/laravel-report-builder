@@ -23,12 +23,13 @@ final class SearchFilter extends Filter
             throw $this->invalid('expected text.');
         }
 
+        // The database lowers both sides. PHP knows more letters than SQLite, and would not find "Łódź".
         // "50%" means a percent sign and not "50 and anything". "!" escapes alike in every database.
-        $pattern = '%'.preg_replace('/[!%_]/', '!$0', mb_strtolower((string) $value)).'%';
+        $pattern = '%'.preg_replace('/[!%_]/', '!$0', mb_scrub((string) $value, 'UTF-8')).'%';
 
         $query->where(function (Builder $query) use ($fields, $pattern) {
             foreach ($fields as $field) {
-                $query->orWhereRaw("lower({$field->sql}) like ? escape '!'", [$pattern]);
+                $query->orWhereRaw("lower({$field->sql}) like lower(?) escape '!'", [$pattern]);
             }
         });
     }

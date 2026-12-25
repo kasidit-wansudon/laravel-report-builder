@@ -45,8 +45,8 @@ final class DateRangeFilter extends Filter
 
     private function day(string $day, string $timezone): Carbon
     {
-        // checkdate() because the parser would read 31 February as 3 March.
-        if (! preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $day, $part) || ! checkdate((int) $part[2], (int) $part[3], (int) $part[1])) {
+        // checkdate() because the parser would read 31 February as 3 March. MySQL begins with the year 1000.
+        if (! preg_match('/^([1-9]\d{3})-(\d\d)-(\d\d)$/D', $day, $part) || ! checkdate((int) $part[2], (int) $part[3], (int) $part[1])) {
             throw $this->invalid("\"{$day}\" is not a date like 2026-01-31.");
         }
 

@@ -31,13 +31,14 @@ class AsyncExportTest extends TestCase
         $this->order('SO-2', '2', 'shipped');
 
         $export = $this->orders()->filter(SelectFilter::make('status', ['shipped']))->input(['status' => 'shipped'])
-            ->exportAsync('csv', $this->user(), 'march');
+            ->exportAsync('csv', $this->user(), 'Q1/2026');
 
         $this->assertSame('pending', $export->status);
         $this->work();
         $this->assertSame(['done', 1, null], array_values($export->refresh()->only('status', 'row_count', 'error')));
         $this->assertNotNull($export->completed_at);
         $this->assertSame("\"So Number\"\r\nSO-2\r\n", Storage::disk('local')->get($export->path()));
+        $this->assertStringContainsString('filename=Q1-2026.csv', $export->download()->headers->get('Content-Disposition'));
     }
 
     public function test_the_worker_sees_what_the_owner_sees(): void

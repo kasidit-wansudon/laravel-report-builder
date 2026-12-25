@@ -73,7 +73,7 @@ class ReportExport extends Model
     public function download(): StreamedResponse
     {
         return Storage::disk($this->disk)->download(
-            $this->path(), $this->name.'.'.Exporter::extension($this->format), Exporter::headers($this->format),
+            $this->path(), Exporter::fileName($this->name, $this->format), Exporter::headers($this->format),
         );
     }
 

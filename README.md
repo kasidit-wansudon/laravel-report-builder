@@ -18,7 +18,7 @@ $report = ReportBuilder::model(SalesOrder::class)
     ->aggregate(CountAggregate::make('id', 'Order Count'))
     ->orderBy('total_amount', 'desc')
     ->inTimezone('Asia/Bangkok')
-    ->input($request->query('filter', []));     // ?filter[status]=shipped&filter[created_at][from]=2026-01-01
+    ->input((array) $request->query('filter'));     // ?filter[status]=shipped&filter[created_at][from]=2026-01-01
 
 return $report->paginate(50, $request->integer('page', 1));   // rows, groups and totals as JSON
 return $report->export('excel', 'sales-march');               // a download
@@ -148,12 +148,15 @@ class SalesOrders extends ReportSource
 
 A published report shares the definition, not the data: every reader gets the rows that `visible()` allows
 them. Definitions are checked each time they are opened, so a column you withdraw is gone from old reports
-too. The routes use the middleware `['api', 'auth']`; with Sanctum change that to `['api', 'auth:sanctum']`.
+too. The routes use the middleware `['web', 'auth']`, which is the login and the CSRF protection of your site.
+For API tokens change that in the config to `['api', 'auth:sanctum']`.
 
 ## Limits
 
 - No grouping by month or week, no relations to many, no formulas between columns.
 - Subtotals make the database read all matching rows even for one page.
+- Saved reports and exports remember their owner by id only, so all users have to come from one table.
+- On SQLite, the search ignores case for A to Z only.
 - In a callback given to `each()` you cannot query the same MySQL connection; it is still busy with the rows.
 - The PDF font (DejaVu Sans) covers Latin, Greek and Cyrillic. Thai, Chinese or Arabic text needs another
   font in the published view.

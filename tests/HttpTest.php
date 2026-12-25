@@ -2,10 +2,15 @@
 
 namespace OakStack\LaravelReportBuilder\Tests;
 
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use OakStack\LaravelReportBuilder\ReportBuilder;
 use OakStack\LaravelReportBuilder\Saved\SavedReport;
+use OakStack\LaravelReportBuilder\Tests\Shop\OrdersOfMyBranch;
+use OakStack\LaravelReportBuilder\Tests\Shop\SalesOrder;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 class HttpTest extends TestCase
@@ -150,6 +155,8 @@ class HttpTest extends TestCase
             'order, to guess values' => [['order_by' => [['key' => 'items']]]],
             'direction' => [['order_by' => [['key' => 'status', 'direction' => 'asc, items']]]],
             'something new' => [['model' => 'App\\Models\\User']],
+            'filter without columns' => [['filters' => [['type' => 'date_range', 'column' => 'created_at', 'columns' => []]]]],
+            'answer without a name' => [['input' => ['shipped']]],
             'text instead of a list' => [['columns' => 'status']],
             'nested' => [['columns' => [['status']]]],
             'an endless list' => [['columns' => array_fill(0, 41, 'status')]],
@@ -184,7 +191,9 @@ class HttpTest extends TestCase
 
         $this->getJson('/api/reports/revenue-by-status?filter[status]=lost')->assertUnprocessable()->assertJsonValidationErrors('filter.status');
         $this->getJson('/api/reports/revenue-by-status?filter[stauts]=shipped')->assertUnprocessable();
+        $this->getJson('/api/reports/revenue-by-status?filter[]=shipped')->assertUnprocessable();
         $this->getJson('/api/reports/revenue-by-status?per_page=100000')->assertUnprocessable();
+        $this->getJson('/api/reports/revenue-by-status?page='.PHP_INT_MAX)->assertOk()->assertJsonPath('rows', []);
         $this->postJson('/api/reports/revenue-by-status/export', ['format' => 'exe'])->assertUnprocessable();
     }
 
@@ -196,6 +205,24 @@ class HttpTest extends TestCase
         $this->assertSame(['N-2'], array_column($this->getJson('/api/reports/revenue-by-status')->json('rows'), 'so_number'));
         $this->getJson('/api/reports/revenue-by-status?filter[status]=shipped')->assertJsonPath('meta.total', 3);
         $this->getJson('/api/reports/revenue-by-status?filter[status]=')->assertJsonPath('meta.total', 4);
+    }
+
+    /** A new Laravel application knows its users from the session only, and the group "api" has none. */
+    public function test_the_login_of_a_stock_application_is_understood(): void
+    {
+        $this->getJson('/api/reports')->assertUnauthorized();
+        $route = collect(Route::getRoutes())->first(fn ($route) => $route->uri() === 'api/reports');
+
+        $this->assertContains(StartSession::class, $this->app->make('router')->gatherRouteMiddleware($route));
+    }
+
+    public function test_a_further_condition_cannot_reopen_what_the_source_hides(): void
+    {
+        $report = ReportBuilder::source(OrdersOfMyBranch::class, $this->user('north'))->columns(['so_number'])
+            ->constrain(fn ($query) => $query->withTrashed()->where('so_number', 'N-1')->orWhere('so_number', 'S-1'));
+        SalesOrder::query()->delete();
+
+        $this->assertSame(['N-1'], array_column($report->paginate()->rows, 'so_number'));
     }
 
     public function test_everything_needs_a_user(): void

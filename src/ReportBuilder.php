@@ -103,11 +103,12 @@ class ReportBuilder
     }
 
     /**
-     * The answers to the filters, usually $request->query('filter', []). Empty ones do not count.
+     * The answers to the filters, usually (array) $request->query('filter'). Empty ones do not count.
      */
     public function input(array $values): static
     {
-        if ($unknown = array_key_first(array_diff_key($values, $this->filters))) {
+        // Not just "if ($unknown)": the key of ?filter[]=x is 0.
+        if (($unknown = array_key_first(array_diff_key($values, $this->filters))) !== null) {
             throw new InvalidInput((string) $unknown, "This report has no filter \"{$unknown}\".");
         }
 
@@ -170,7 +171,7 @@ class ReportBuilder
     public function paginate(int $perPage = 50, int $page = 1): ReportPage
     {
         $perPage = max(1, $perPage);
-        $page = max(1, $page);
+        $page = max(1, min($page, intdiv(PHP_INT_MAX, $perPage)));   // beyond that the offset is no integer
         $reader = new Reader($this, $compiler = $this->compile());
         $query = $this->isDetailed() ? $compiler->details() : $compiler->summary();
         $records = (clone $query)->forPage($page, $perPage)->get();
@@ -220,7 +221,7 @@ class ReportBuilder
         }
 
         return response()
-            ->download($path, $name.'.'.Exporter::extension($format), Exporter::headers($format))
+            ->download($path, Exporter::fileName($name, $format), Exporter::headers($format))
             ->deleteFileAfterSend();
     }
 
@@ -261,14 +262,34 @@ class ReportBuilder
                 throw new AuthorizationException('You may not see this report.');
             }
 
-            $source->visible($rows, $this->viewer);
+            $this->inBrackets($rows, fn () => $source->visible($rows, $this->viewer));
         }
 
         if ($this->constraint) {
-            ($this->constraint)($rows);
+            $this->inBrackets($rows, fn () => ($this->constraint)($rows));
         }
 
         return new Compiler($rows, $this);
+    }
+
+    /**
+     * An orWhere() in constrain() must not let in what visible() has shut out, nor the other way round.
+     * where(Closure) would do the same but forgets joins and withTrashed().
+     */
+    private function inBrackets(Builder $rows, Closure $conditions): void
+    {
+        $query = $rows->getQuery();
+        $before = $query->wheres;
+        $query->wheres = [];
+        $conditions();
+
+        if ($query->wheres !== []) {
+            $nested = $query->forNestedWhere();
+            $nested->wheres = $query->wheres;
+            $before[] = ['type' => 'Nested', 'query' => $nested, 'boolean' => 'and'];
+        }
+
+        $query->wheres = $before;
     }
 
     /** Lets the database look at the query as well, without reading a row. */

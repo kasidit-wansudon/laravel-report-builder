@@ -20,6 +20,12 @@ final class Exporter
         return self::format($format)[0];
     }
 
+    /** The name of the download. A slash in it, as in "Q1/2026", would be an error 500. */
+    public static function fileName(string $name, string $format): string
+    {
+        return str_replace(['/', '\\'], '-', $name).'.'.self::extension($format);
+    }
+
     /** @return array<string, string> */
     public static function headers(string $format): array
     {

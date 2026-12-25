@@ -10,7 +10,7 @@ return [
     'routes' => [
         'enabled' => true,
         'prefix' => 'api/reports',
-        'middleware' => ['api', 'auth'],
+        'middleware' => ['web', 'auth'],     // the login of your site; for tokens ['api', 'auth:sanctum']
     ],
 
     'exports' => [
