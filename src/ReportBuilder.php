@@ -274,7 +274,7 @@ class ReportBuilder
 
     /**
      * An orWhere() in constrain() must not let in what visible() has shut out, nor the other way round.
-     * where(Closure) would do the same but forgets joins and withTrashed().
+     * where(Closure) would do the same but forgets joins.
      */
     private function inBrackets(Builder $rows, Closure $conditions): void
     {

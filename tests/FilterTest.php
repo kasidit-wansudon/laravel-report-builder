@@ -87,6 +87,19 @@ class FilterTest extends TestCase
         $this->assertSame(['Łódź 1'], $this->found(SearchFilter::make('so_number'), 'Łódź'));   // SQLite lowers a to z only
     }
 
+    public function test_several_filters_have_to_agree(): void
+    {
+        $this->order('SO-1', '1', 'pending');
+        $this->order('SO-2', '1', 'shipped');
+
+        $report = ReportBuilder::model(SalesOrder::class)->columns(['so_number'])
+            ->filter(SelectFilter::make('status', ['shipped']))
+            ->filter(SearchFilter::make(['so_number', 'customer.name']))
+            ->input(['status' => 'shipped', 'so_number' => 'SO']);
+
+        $this->assertSame(['SO-2'], array_column($report->paginate()->rows, 'so_number'));
+    }
+
     public function test_select_and_multi_select(): void
     {
         $this->order('SO-1', '1', 'pending');

@@ -107,11 +107,16 @@ class AsyncExportTest extends TestCase
     public function test_a_disk_that_refuses_the_file_is_a_failure(): void
     {
         $export = $this->orders()->exportAsync('csv', $this->user());
-        Storage::shouldReceive('disk->putFileAs')->andReturn(false);
+        Storage::shouldReceive('disk->putFileAs')->andReturnUsing(function ($directory, $file) use (&$temporary) {
+            $temporary = $file->getPathname();
+
+            return false;
+        });
 
         $this->work();
 
         $this->assertSame('failed', $export->refresh()->status);
+        $this->assertFileDoesNotExist($temporary);
     }
 
     public function test_giving_up_does_not_undo_a_file_that_was_finished(): void
@@ -126,6 +131,20 @@ class AsyncExportTest extends TestCase
         $this->work();
         $job->failed(new TimeoutExceededException);
         $this->assertSame(['done', null], array_values($export->refresh()->only('status', 'error')));
+    }
+
+    public function test_no_worker_starts_before_the_transaction_is_through(): void
+    {
+        config(['queue.default' => 'sync']);
+
+        $export = DB::transaction(function () {
+            $export = $this->orders()->exportAsync('csv', $this->user());
+            $this->assertSame('pending', $export->fresh()->status);
+
+            return $export;
+        });
+
+        $this->assertSame('done', $export->fresh()->status);
     }
 
     public function test_mistakes_are_told_before_anything_is_queued(): void

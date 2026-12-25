@@ -218,9 +218,10 @@ class HttpTest extends TestCase
 
     public function test_a_further_condition_cannot_reopen_what_the_source_hides(): void
     {
+        SalesOrder::query()->update(['customer_id' => $this->customer('Anong')->id]);
         $report = ReportBuilder::source(OrdersOfMyBranch::class, $this->user('north'))->columns(['so_number'])
-            ->constrain(fn ($query) => $query->withTrashed()->where('so_number', 'N-1')->orWhere('so_number', 'S-1'));
-        SalesOrder::query()->delete();
+            ->constrain(fn ($query) => $query->select('sales_orders.*')->join('customers', 'customers.id', '=', 'customer_id')
+                ->where('customers.name', 'Somchai')->orWhereIn('so_number', ['N-1', 'S-1']));
 
         $this->assertSame(['N-1'], array_column($report->paginate()->rows, 'so_number'));
     }
